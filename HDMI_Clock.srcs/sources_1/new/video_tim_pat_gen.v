@@ -55,7 +55,7 @@ module video_tim_pat_gen(
     
     // Hour Indicator Coordinate LUT; Column 0 = Horizontal; Column 1 = Vertical; Pixel color flag
     reg [10:0] hour_loc [0:11][0:1];
-    reg pixel_white = 1'b0;
+    reg pixel_white;
     integer i;
 
     initial begin
@@ -112,35 +112,26 @@ module video_tim_pat_gen(
     assign vid_pVSync = !rst && (v_cnt >= (V_ACT + V_FRO) && v_cnt < (V_ACT + V_FRO + V_SYN));
     
     // Loop for setting RGB data, Pattern Generator!
-    always @(posedge pixel_clk or posedge rst) begin
-        if (rst) begin
-            red <= 0;
-            green <= 0;
-            blue <= 0;
-            pixel_white <= 0;
-        end else begin
-            if (!vid_pVDE) begin
-                red <= 8'h00;
-                green <= 8'h00;
-                blue <= 8'h00;
-            end else begin
-                for (i = 0; i < 12; i = i +1) begin
-                    if((h_cnt < (hour_loc[i][0] + 10) && h_cnt >= (hour_loc[i][0] - 10)) &&
-                        (v_cnt < (hour_loc[i][1] + 10) && v_cnt >= (hour_loc[i][1] - 10))) begin
-                        pixel_white <= 1'b1;
-                    end                 
-                end
-                if (pixel_white) begin
-                    red <= 8'hff;
-                    green <= 8'hff;
-                    blue <= 8'hff;
-                end else begin             
-                   red <= 8'h00;
-                   green <= 8'h00;
-                   blue <= 8'h00;
-                end
-                pixel_white <= 1'b0;            
+    always @(*) begin
+        red = 0;
+        green = 0;
+        blue = 0;
+        pixel_white = 0;
+        
+        if (vid_pVDE) begin
+            for (i = 0; i < 12; i = i +1) begin
+                if((h_cnt < (hour_loc[i][0] + 10) && 
+                   (h_cnt >= (hour_loc[i][0] - 10))) &&
+                   (v_cnt < (hour_loc[i][1] + 10) &&
+                   (v_cnt >= (hour_loc[i][1] - 10)))) begin
+                    pixel_white = 1'b1;
+                end                 
             end
+            if (pixel_white) begin
+                red = 8'hff;
+                green = 8'hff;
+                blue = 8'hff;
+            end      
         end
     end
     
