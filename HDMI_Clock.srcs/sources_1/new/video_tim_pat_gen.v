@@ -59,7 +59,8 @@ module video_tim_pat_gen(
     // Valid Hour Marker and Hand flags; Hour Hand Calculation Bits
     reg hour_marker_pixel;
     reg hour_hand_pixel;
-    reg dx, dy, qx, qy, cross, dot, length;
+    reg signed [12:0] dx, dy, qx, qy;
+    reg signed [26:0] cross, dot, length;
     integer i;
 
     initial begin
@@ -172,6 +173,15 @@ module video_tim_pat_gen(
         blue = 0;
         hour_marker_pixel = 0;
         hour_hand_pixel = 0;
+        // hardcoded line test///////////////////////////////////////////////////////////////////////////////////////////
+        dx = 0;
+        dy = 0;
+        qx = 0;
+        qy = 0; 
+        cross = 0;
+        dot = 0;
+        length = 0;
+         // hardcoded line test///////////////////////////////////////////////////////////////////////////////////////////
         if (vid_pVDE) begin
             for (i = 0; i < 12; i = i +1) begin
                 if((h_cnt < (hour_loc[i][0] + 10) && 
@@ -189,7 +199,10 @@ module video_tim_pat_gen(
             cross = (qx * dy) - (qy * dx);
             dot = (qx * dx) + (qy * dy);
             length = (dx * dx) + (dy * dy);
-            if (cross <= 3 && dot >= 0 && dot <= length) begin
+            if (cross < 0) begin
+                cross = -cross;
+            end    
+            if (cross <= 900 && dot >= 0 && dot <= length) begin
                 hour_hand_pixel = 1'b1;
             end
             // hardcoded line test///////////////////////////////////////////////////////////////////////////////////////////
