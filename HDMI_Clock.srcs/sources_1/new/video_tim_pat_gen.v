@@ -117,6 +117,7 @@ module video_tim_pat_gen(
             red <= 0;
             green <= 0;
             blue <= 0;
+            pixel_white <= 0;
         end else begin
             if (!vid_pVDE) begin
                 red <= 8'h00;
@@ -126,7 +127,7 @@ module video_tim_pat_gen(
                 for (i = 0; i < 12; i = i +1) begin
                     if((h_cnt < (hour_loc[i][0] + 10) && h_cnt >= (hour_loc[i][0] - 10)) &&
                         (v_cnt < (hour_loc[i][1] + 10) && v_cnt >= (hour_loc[i][1] - 10))) begin
-                        pixel_white = 1'b1;
+                        pixel_white <= 1'b1;
                     end                 
                 end
                 if (pixel_white) begin
