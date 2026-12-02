@@ -45,47 +45,101 @@ module video_tim_pat_gen(
     parameter V_TOT = V_ACT + V_FRO + V_SYN + V_BAC;
     
     // Horizontal and Vertical Counters
-    reg [$clog2(H_TOT):0] h_cnt;
-    reg [$clog2(V_TOT):0] v_cnt;
+    reg [$clog2(H_TOT)-1:0] h_cnt;
+    reg [$clog2(V_TOT)-1:0] v_cnt;
        
     // RGB 
     reg [7:0] red;
     reg [7:0] green;
     reg [7:0] blue;
     
-    // Hour Indicator Coordinate LUT; Column 0 = Horizontal; Column 1 = Vertical; Pixel color flag
+    // Hour Indicator Coordinate LUT; Column 0 = Horizontal; Column 1 = Vertical;
     reg [10:0] hour_loc [0:11][0:1];
-    reg pixel_white;
+    reg [10:0] min_loc [0:59][0:1];
+    // Valid Hour Marker and Hand flags; Hour Hand Calculation Bits
+    reg hour_marker_pixel;
+    reg hour_hand_pixel;
+    reg dx, dy, qx, qy, cross, dot, length;
     integer i;
 
     initial begin
-        hour_loc[0][0] = 11'd640;
-        hour_loc[1][0] = 11'd790;
-        hour_loc[2][0] = 11'd900;
-        hour_loc[3][0] = 11'd940;
-        hour_loc[4][0] = 11'd900;
-        hour_loc[5][0] = 11'd817;
-        hour_loc[6][0] = 11'd640;
-        hour_loc[7][0] = 11'd490;
-        hour_loc[8][0] = 11'd380;
-        hour_loc[9][0] = 11'd340;
-        hour_loc[10][0] = 11'd380;
-        hour_loc[11][0] = 11'd490;
-    
-        hour_loc[0][1] = 11'd60;
-        hour_loc[1][1] = 11'd100;
-        hour_loc[2][1] = 11'd210;
-        hour_loc[3][1] = 11'd360;
-        hour_loc[4][1] = 11'd510;
-        hour_loc[5][1] = 11'd603;
-        hour_loc[6][1] = 11'd660;
-        hour_loc[7][1] = 11'd620;
-        hour_loc[8][1] = 11'd510;
-        hour_loc[9][1] = 11'd360;
-        hour_loc[10][1] = 11'd210;
-        hour_loc[11][1] = 11'd100;
+        hour_loc[0][0]  = 11'd640; hour_loc[0][1] = 11'd60;
+        hour_loc[1][0]  = 11'd790; hour_loc[1][1] = 11'd100;
+        hour_loc[2][0]  = 11'd900; hour_loc[2][1] = 11'd210;
+        hour_loc[3][0]  = 11'd940; hour_loc[3][1] = 11'd360;
+        hour_loc[4][0]  = 11'd900; hour_loc[4][1] = 11'd510;
+        hour_loc[5][0]  = 11'd790; hour_loc[5][1] = 11'd620;
+        hour_loc[6][0]  = 11'd640; hour_loc[6][1] = 11'd660;
+        hour_loc[7][0]  = 11'd490; hour_loc[7][1] = 11'd620;
+        hour_loc[8][0]  = 11'd380; hour_loc[8][1] = 11'd510;
+        hour_loc[9][0]  = 11'd340; hour_loc[9][1] = 11'd360;
+        hour_loc[10][0] = 11'd380; hour_loc[10][1] = 11'd210;
+        hour_loc[11][0] = 11'd490; hour_loc[11][1] = 11'd100;
     end
     
+    initial begin
+        min_loc[0][0]  = 11'd640; min_loc[0][1]  = 11'd60;
+        min_loc[1][0]  = 11'd671; min_loc[1][1]  = 11'd62;
+        min_loc[2][0]  = 11'd702; min_loc[2][1]  = 11'd67;
+        min_loc[3][0]  = 11'd733; min_loc[3][1]  = 11'd75;
+        min_loc[4][0]  = 11'd762; min_loc[4][1]  = 11'd86;
+        min_loc[5][0]  = 11'd790; min_loc[5][1]  = 11'd100;
+        min_loc[6][0]  = 11'd816; min_loc[6][1]  = 11'd117;
+        min_loc[7][0]  = 11'd841; min_loc[7][1]  = 11'd137;
+        min_loc[8][0]  = 11'd863; min_loc[8][1]  = 11'd159;
+        min_loc[9][0]  = 11'd883; min_loc[9][1]  = 11'd184;
+        min_loc[10][0] = 11'd900; min_loc[10][1] = 11'd210;
+        min_loc[11][0] = 11'd914; min_loc[11][1] = 11'd238;
+        min_loc[12][0] = 11'd925; min_loc[12][1] = 11'd267;
+        min_loc[13][0] = 11'd933; min_loc[13][1] = 11'd298;
+        min_loc[14][0] = 11'd938; min_loc[14][1] = 11'd329;
+        min_loc[15][0] = 11'd940; min_loc[15][1] = 11'd360;
+        min_loc[16][0] = 11'd938; min_loc[16][1] = 11'd391;
+        min_loc[17][0] = 11'd933; min_loc[17][1] = 11'd422;
+        min_loc[18][0] = 11'd925; min_loc[18][1] = 11'd453;
+        min_loc[19][0] = 11'd914; min_loc[19][1] = 11'd482;
+        min_loc[20][0] = 11'd900; min_loc[20][1] = 11'd510;
+        min_loc[21][0] = 11'd883; min_loc[21][1] = 11'd536;
+        min_loc[22][0] = 11'd863; min_loc[22][1] = 11'd561;
+        min_loc[23][0] = 11'd841; min_loc[23][1] = 11'd583;
+        min_loc[24][0] = 11'd816; min_loc[24][1] = 11'd603;
+        min_loc[25][0] = 11'd790; min_loc[25][1] = 11'd620;
+        min_loc[26][0] = 11'd762; min_loc[26][1] = 11'd634;
+        min_loc[27][0] = 11'd733; min_loc[27][1] = 11'd645;
+        min_loc[28][0] = 11'd702; min_loc[28][1] = 11'd653;
+        min_loc[29][0] = 11'd671; min_loc[29][1] = 11'd658;
+        min_loc[30][0] = 11'd640; min_loc[30][1] = 11'd660;
+        min_loc[31][0] = 11'd609; min_loc[31][1] = 11'd658;
+        min_loc[32][0] = 11'd578; min_loc[32][1] = 11'd653;
+        min_loc[33][0] = 11'd547; min_loc[33][1] = 11'd645;
+        min_loc[34][0] = 11'd518; min_loc[34][1] = 11'd634;
+        min_loc[35][0] = 11'd490; min_loc[35][1] = 11'd620;
+        min_loc[36][0] = 11'd464; min_loc[36][1] = 11'd603;
+        min_loc[37][0] = 11'd439; min_loc[37][1] = 11'd583;
+        min_loc[38][0] = 11'd417; min_loc[38][1] = 11'd561;
+        min_loc[39][0] = 11'd397; min_loc[39][1] = 11'd536;
+        min_loc[40][0] = 11'd380; min_loc[40][1] = 11'd510;
+        min_loc[41][0] = 11'd366; min_loc[41][1] = 11'd482;
+        min_loc[42][0] = 11'd355; min_loc[42][1] = 11'd453;
+        min_loc[43][0] = 11'd347; min_loc[43][1] = 11'd422;
+        min_loc[44][0] = 11'd342; min_loc[44][1] = 11'd391;
+        min_loc[45][0] = 11'd340; min_loc[45][1] = 11'd360;
+        min_loc[46][0] = 11'd342; min_loc[46][1] = 11'd329;
+        min_loc[47][0] = 11'd347; min_loc[47][1] = 11'd298;
+        min_loc[48][0] = 11'd355; min_loc[48][1] = 11'd267;
+        min_loc[49][0] = 11'd366; min_loc[49][1] = 11'd238;
+        min_loc[50][0] = 11'd380; min_loc[50][1] = 11'd210;
+        min_loc[51][0] = 11'd397; min_loc[51][1] = 11'd184;
+        min_loc[52][0] = 11'd417; min_loc[52][1] = 11'd159;
+        min_loc[53][0] = 11'd439; min_loc[53][1] = 11'd137;
+        min_loc[54][0] = 11'd464; min_loc[54][1] = 11'd117;
+        min_loc[55][0] = 11'd490; min_loc[55][1] = 11'd100;
+        min_loc[56][0] = 11'd518; min_loc[56][1] = 11'd86;
+        min_loc[57][0] = 11'd547; min_loc[57][1] = 11'd75;
+        min_loc[58][0] = 11'd578; min_loc[58][1] = 11'd67;
+        min_loc[59][0] = 11'd609; min_loc[59][1] = 11'd62;
+    end
+
     // Counter Loop, counts across H and V Pixels
     always @(posedge pixel_clk or posedge rst) begin
         if (rst) begin
@@ -116,29 +170,37 @@ module video_tim_pat_gen(
         red = 0;
         green = 0;
         blue = 0;
-        pixel_white = 0;
-        
+        hour_marker_pixel = 0;
+        hour_hand_pixel = 0;
         if (vid_pVDE) begin
             for (i = 0; i < 12; i = i +1) begin
                 if((h_cnt < (hour_loc[i][0] + 10) && 
                    (h_cnt >= (hour_loc[i][0] - 10))) &&
                    (v_cnt < (hour_loc[i][1] + 10) &&
                    (v_cnt >= (hour_loc[i][1] - 10)))) begin
-                    pixel_white = 1'b1;
+                    hour_marker_pixel = 1'b1;
                 end                 
             end
-            if (pixel_white) begin
+            // hardcoded line test///////////////////////////////////////////////////////////////////////////////////////////
+            dx = min_loc[0][0] - 640;
+            dy = min_loc[0][1] - 360;
+            qx = h_cnt - 640;
+            qy = v_cnt - 360; 
+            cross = (qx * dy) - (qy * dx);
+            dot = (qx * dx) + (qy * dy);
+            length = (dx * dx) + (dy * dy);
+            if (cross <= 3 && dot >= 0 && dot <= length) begin
+                hour_hand_pixel = 1'b1;
+            end
+            // hardcoded line test///////////////////////////////////////////////////////////////////////////////////////////
+            if (hour_marker_pixel || hour_hand_pixel) begin
                 red = 8'hff;
                 green = 8'hff;
                 blue = 8'hff;
             end      
         end
-    end
-    
-    // Set the data out
-    always @(*) begin
         vid_Data [23:16] = red;     // Channel 2
         vid_Data [15:8] = blue;     // Channel 0
         vid_Data [7:0] = green;     // Channel 1
-    end       
+    end   
 endmodule
