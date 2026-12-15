@@ -22,12 +22,16 @@
 module video_tim_pat_gen(
         input pixel_clk,                // 74.25 MHz
         input rst,
-        output vid_pVDE,            // Video Data Enable
-        output vid_pHSync,          // Horiztonal Sync
-        output vid_pVSync,          // Vertical Sync
+        input set_minute,               // Button to set minute
+        input set_hour,                 // Button to set hour
+        output vid_pVDE,                // Video Data Enable
+        output vid_pHSync,              // Horiztonal Sync
+        output vid_pVSync,              // Vertical Sync
         output reg [23:0] vid_Data      // Data: [23:16] red, [15:8] blue, [7:0] green
     );
     
+    // Half Clock Freq
+    parameter HALF_CLK_FREQ = 37_125_000;
     // DISPLAY DIMENSIONS - standard VESA or CEA timing parameters
     // In this case 1280x720 @ 60Hz
     // HORIZONTAL PARAMETERS
@@ -53,9 +57,22 @@ module video_tim_pat_gen(
     reg [7:0] green;
     reg [7:0] blue;
     
+    // Hour and Minute Hand Sync Variables
+    reg hour_sync0;
+    reg hour_sync1;
+    reg hour_lock = 0;
+    reg [25:0] hour_timer;
+    reg [3:0] hour_btn_cnt;
+    reg min_sync0;
+    reg min_sync1;
+    reg min_lock = 0;
+    reg [25:0] min_timer;
+    reg [5:0] min_btn_cnt;
+    
     // Hour Indicator Coordinate LUT; Column 0 = Horizontal; Column 1 = Vertical;
     reg [10:0] hour_loc [0:11][0:1];
     reg [10:0] min_loc [0:59][0:1];
+    
     // Valid Hour Marker and Hand flags; Hour Hand Calculation Bits
     reg hour_marker_pixel;
     reg hour_hand_pixel;
@@ -140,7 +157,80 @@ module video_tim_pat_gen(
         min_loc[58][0] = 11'd578; min_loc[58][1] = 11'd67;
         min_loc[59][0] = 11'd609; min_loc[59][1] = 11'd62;
     end
-
+    
+    // Synchronize/stabilize the minute & hour button
+    always @(posedge pixel_clk or posedge rst) begin
+        if (rst) begin
+            min_sync0 <= 0;
+            hour_sync0 <= 0;
+            min_sync1<= 0;
+            hour_sync1 <= 0;
+        end else begin
+            min_sync0 <= set_minute;
+            hour_sync0 <= set_hour;
+            min_sync1<= min_sync0;
+            hour_sync1 <= hour_sync0;
+        end
+    end
+    
+    // Accept a single minute button press and reject debounce for 0.5 Seconds
+    always @(posedge pixel_clk or posedge rst) begin
+        if (rst) begin
+            min_lock <= 0;
+            min_timer <= 0;
+            min_btn_cnt <= 0;
+        end else begin
+            if (!min_lock) begin
+                if (min_sync1) begin
+                    min_lock <= 1;
+                    min_timer <= 0;
+                    if (min_btn_cnt == 6'd59) begin
+                        min_btn_cnt <= 0;
+                    end else begin
+                        min_btn_cnt <= min_btn_cnt + 1;
+                    end                 
+                end
+            end else begin
+                if (min_timer >= HALF_CLK_FREQ - 1) begin
+                    if (!min_sync1) begin
+                        min_lock <= 0;
+                    end
+                end else begin
+                    min_timer <= min_timer + 1;
+                end
+            end   
+        end    
+    end
+    
+    // Accept a single hour button press and reject debounce for 0.5 Seconds
+    always @(posedge pixel_clk or posedge rst) begin
+        if (rst) begin
+            hour_lock <= 0;
+            hour_timer <= 0;
+            hour_btn_cnt <= 0;
+        end else begin
+            if (!hour_lock) begin
+                if (hour_sync1) begin
+                    hour_lock <= 1;
+                    hour_timer <= 0;
+                    if (hour_btn_cnt == 4'd11) begin
+                        hour_btn_cnt <= 0;
+                    end else begin
+                        hour_btn_cnt <= hour_btn_cnt + 1;
+                    end                 
+                end
+            end else begin
+                if (hour_timer >= HALF_CLK_FREQ - 1) begin
+                    if (!hour_sync1) begin
+                        hour_lock <= 0;
+                    end
+                end else begin
+                    hour_timer <= hour_timer + 1;
+                end
+            end   
+        end        
+    end
+    
     // Counter Loop, counts across H and V Pixels
     always @(posedge pixel_clk or posedge rst) begin
         if (rst) begin
@@ -192,8 +282,8 @@ module video_tim_pat_gen(
                 end                 
             end
             // hardcoded line test///////////////////////////////////////////////////////////////////////////////////////////
-            dx = min_loc[0][0] - 640;
-            dy = min_loc[0][1] - 360;
+            dx = min_loc[min_btn_cnt][0] - 640;
+            dy = min_loc[min_btn_cnt][1] - 360;
             qx = h_cnt - 640;
             qy = v_cnt - 360; 
             cross = (qx * dy) - (qy * dx);

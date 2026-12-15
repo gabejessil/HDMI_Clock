@@ -22,6 +22,8 @@
 module video_top(
     input sys_clk,
     input sys_rst,
+    input set_minute,
+    input set_hour,
     output TMDS_Clk_p,
     output TMDS_Clk_n,
     output [2:0] TMDS_Data_p,
@@ -50,6 +52,8 @@ module video_top(
     video_tim_pat_gen timing_pattern_inst (
         .pixel_clk (pixel_clk),
         .rst (ready),
+        .set_minute(set_minute),
+        .set_hour(set_hour),
         .vid_pVDE (video_vde),
         .vid_pHSync (video_hsync),
         .vid_pVSync (video_vsync),
