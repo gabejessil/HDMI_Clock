@@ -30,8 +30,11 @@ module video_tim_pat_gen(
         output reg [23:0] vid_Data      // Data: [23:16] red, [15:8] blue, [7:0] green
     );
     
-    // Half Clock Freq
+    // Clock Freq Parameters
+    parameter CLK_FREQ = 74_250_000;
     parameter HALF_CLK_FREQ = 37_125_000;
+    parameter [32:0] ONE_MINUTE = 33'd4_455_000_000;
+   
     // DISPLAY DIMENSIONS - standard VESA or CEA timing parameters
     // In this case 1280x720 @ 60Hz
     // HORIZONTAL PARAMETERS
@@ -56,6 +59,9 @@ module video_tim_pat_gen(
     reg [7:0] red;
     reg [7:0] green;
     reg [7:0] blue;
+
+    // Timer Variable
+    reg [26:0] timer = 0;
     
     // Hour and Minute Hand Sync Variables
     reg hour_sync0;
@@ -76,9 +82,13 @@ module video_tim_pat_gen(
     // Valid Hour Marker and Hand flags; Hour Hand Calculation Bits
     reg hour_marker_pixel;
     reg hour_hand_pixel;
-    reg signed [12:0] dx, dy, qx, qy;
-    reg signed [26:0] cross, dot, length;
+    reg min_hand_pixel;
+    reg signed [12:0] hour_dx = 0, hour_dy = 0, hour_qx = 0, hour_qy = 0;
+    reg signed [12:0] min_dx = 0, min_dy = 0, min_qx = 0, min_qy = 0;
+    reg signed [26:0] hour_cross = 0, hour_dot = 0, hour_length = 0;
+    reg signed [26:0] min_cross = 0, min_dot = 0, min_length = 0;
     integer i;
+    integer j;
 
     initial begin
         hour_loc[0][0]  = 11'd640; hour_loc[0][1] = 11'd60;
@@ -173,6 +183,8 @@ module video_tim_pat_gen(
         end
     end
     
+    /*
+    
     // Accept a single minute button press and reject debounce for 0.5 Seconds
     always @(posedge pixel_clk or posedge rst) begin
         if (rst) begin
@@ -231,6 +243,32 @@ module video_tim_pat_gen(
         end        
     end
     
+    */
+    // Setting couters for minutes and hours
+    always @(posedge pixel_clk or posedge rst) begin
+        if (rst) begin
+            timer <= 0;
+            min_btn_cnt <= 0;
+            hour_btn_cnt <= 0;
+        end else begin
+            if (timer >= ONE_MINUTE - 1) begin
+                timer <= 0;
+                if (min_btn_cnt >= 6'd59) begin
+                    min_btn_cnt <= 0;
+                    if (hour_btn_cnt >= 4'd11) begin
+                        hour_btn_cnt <= 0;
+                    end else begin    
+                        hour_btn_cnt <= hour_btn_cnt + 1;
+                    end
+                end else begin
+                    min_btn_cnt <= min_btn_cnt + 1;
+                end
+            end else begin
+                timer <= timer + 1;
+            end    
+        end
+    end
+        
     // Counter Loop, counts across H and V Pixels
     always @(posedge pixel_clk or posedge rst) begin
         if (rst) begin
@@ -249,8 +287,6 @@ module video_tim_pat_gen(
         end        
     end
     
-    //
-    
     // Determine Video Data Enable and if the horizontal & vertical counters are within their Sync Pulse
     assign vid_pVDE = !rst && (h_cnt < H_ACT && v_cnt < V_ACT);
     assign vid_pHSync = !rst && (h_cnt >= (H_ACT + H_FRO) && h_cnt < (H_ACT + H_FRO + H_SYN));
@@ -263,15 +299,7 @@ module video_tim_pat_gen(
         blue = 0;
         hour_marker_pixel = 0;
         hour_hand_pixel = 0;
-        // hardcoded line test///////////////////////////////////////////////////////////////////////////////////////////
-        dx = 0;
-        dy = 0;
-        qx = 0;
-        qy = 0; 
-        cross = 0;
-        dot = 0;
-        length = 0;
-         // hardcoded line test///////////////////////////////////////////////////////////////////////////////////////////
+        min_hand_pixel = 0;
         if (vid_pVDE) begin
             for (i = 0; i < 12; i = i +1) begin
                 if((h_cnt < (hour_loc[i][0] + 10) && 
@@ -282,6 +310,22 @@ module video_tim_pat_gen(
                 end                 
             end
             // hardcoded line test///////////////////////////////////////////////////////////////////////////////////////////
+            min_dx = min_loc[min_btn_cnt][0] - 640;
+            min_dy = min_loc[min_btn_cnt][1] - 360;
+            min_qx = h_cnt - 640;
+            min_qy = v_cnt - 360; 
+            min_cross = (min_qx * min_dy) - (min_qy * min_dx);
+            min_dot = (min_qx * min_dx) + (min_qy * min_dy);
+            min_length = (min_dx * min_dx) + (min_dy * min_dy);
+            if (min_cross < 0) begin
+                min_cross = -min_cross;
+            end    
+            if (min_cross <= 900 && min_dot >= 0 && min_dot <= min_length) begin
+                min_hand_pixel = 1'b1;
+            end
+            // hardcoded line test///////////////////////////////////////////////////////////////////////////////////////////
+            // hardcoded line test///////////////////////////////////////////////////////////////////////////////////////////
+            /*
             dx = min_loc[min_btn_cnt][0] - 640;
             dy = min_loc[min_btn_cnt][1] - 360;
             qx = h_cnt - 640;
@@ -295,8 +339,9 @@ module video_tim_pat_gen(
             if (cross <= 900 && dot >= 0 && dot <= length) begin
                 hour_hand_pixel = 1'b1;
             end
+            */
             // hardcoded line test///////////////////////////////////////////////////////////////////////////////////////////
-            if (hour_marker_pixel || hour_hand_pixel) begin
+            if (hour_marker_pixel || hour_hand_pixel || min_hand_pixel) begin
                 red = 8'hff;
                 green = 8'hff;
                 blue = 8'hff;
