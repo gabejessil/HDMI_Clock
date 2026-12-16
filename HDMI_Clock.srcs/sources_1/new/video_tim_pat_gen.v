@@ -68,7 +68,7 @@ module video_tim_pat_gen(
     reg hour_sync1;
     reg hour_lock = 0;
     reg [25:0] hour_timer;
-    reg [3:0] hour_btn_cnt;
+    reg [5:0] hour_btn_cnt;
     reg min_sync0;
     reg min_sync1;
     reg min_lock = 0;
@@ -254,11 +254,18 @@ module video_tim_pat_gen(
                 timer <= 0;
                 if (min_btn_cnt >= 6'd59) begin
                     min_btn_cnt <= 0;
-                    if (hour_btn_cnt >= 4'd11) begin
+                    if (hour_btn_cnt >= 6'd59) begin
                         hour_btn_cnt <= 0;
                     end else begin    
                         hour_btn_cnt <= hour_btn_cnt + 1;
                     end
+                   
+                end else if (min_btn_cnt == 11 ||
+                             min_btn_cnt == 23 ||
+                             min_btn_cnt == 35 ||
+                             min_btn_cnt == 47) begin
+                        hour_btn_cnt <= hour_btn_cnt + 1;         
+                        min_btn_cnt <= min_btn_cnt + 1;             
                 end else begin
                     min_btn_cnt <= min_btn_cnt + 1;
                 end
@@ -308,7 +315,6 @@ module video_tim_pat_gen(
                     hour_marker_pixel = 1'b1;
                 end                 
             end
-            // hardcoded line test///////////////////////////////////////////////////////////////////////////////////////////
             min_dx = min_loc[min_btn_cnt][0] - 640;
             min_dy = min_loc[min_btn_cnt][1] - 360;
             min_qx = h_cnt - 640;
@@ -322,9 +328,8 @@ module video_tim_pat_gen(
             if (min_cross <= 450 && min_dot >= 0 && min_dot <= min_length) begin
                 min_hand_pixel = 1'b1;
             end
-            
-            hour_dx = min_loc[hour_btn_cnt*5][0] - 640;
-            hour_dy = min_loc[hour_btn_cnt*5][1] - 360;
+            hour_dx = min_loc[hour_btn_cnt][0] - 640;
+            hour_dy = min_loc[hour_btn_cnt][1] - 360;
             hour_qx = h_cnt - 640;
             hour_qy = v_cnt - 360; 
             hour_cross = (hour_qx * hour_dy) - (hour_qy * hour_dx);
@@ -336,7 +341,6 @@ module video_tim_pat_gen(
             if (hour_cross <= 900 && hour_dot >= 0 && hour_dot <= hour_length) begin
                 hour_hand_pixel = 1'b1;
             end
-            // hardcoded line test///////////////////////////////////////////////////////////////////////////////////////////
             // hardcoded line test///////////////////////////////////////////////////////////////////////////////////////////
             /*
             dx = min_loc[min_btn_cnt][0] - 640;
