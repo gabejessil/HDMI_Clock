@@ -61,7 +61,7 @@ module video_tim_pat_gen(
     reg [7:0] blue;
 
     // Timer Variable
-    reg [26:0] timer = 0;
+    reg [32:0] timer = 0;
     
     // Hour and Minute Hand Sync Variables
     reg hour_sync0;
@@ -88,8 +88,7 @@ module video_tim_pat_gen(
     reg signed [26:0] hour_cross = 0, hour_dot = 0, hour_length = 0;
     reg signed [26:0] min_cross = 0, min_dot = 0, min_length = 0;
     integer i;
-    integer j;
-
+    
     initial begin
         hour_loc[0][0]  = 11'd640; hour_loc[0][1] = 11'd60;
         hour_loc[1][0]  = 11'd790; hour_loc[1][1] = 11'd100;
@@ -320,8 +319,22 @@ module video_tim_pat_gen(
             if (min_cross < 0) begin
                 min_cross = -min_cross;
             end    
-            if (min_cross <= 900 && min_dot >= 0 && min_dot <= min_length) begin
+            if (min_cross <= 450 && min_dot >= 0 && min_dot <= min_length) begin
                 min_hand_pixel = 1'b1;
+            end
+            
+            hour_dx = min_loc[hour_btn_cnt*5][0] - 640;
+            hour_dy = min_loc[hour_btn_cnt*5][1] - 360;
+            hour_qx = h_cnt - 640;
+            hour_qy = v_cnt - 360; 
+            hour_cross = (hour_qx * hour_dy) - (hour_qy * hour_dx);
+            hour_dot = (hour_qx * hour_dx) + (hour_qy * hour_dy);
+            hour_length = (hour_dx * hour_dx) + (hour_dy * hour_dy);
+            if (hour_cross < 0) begin
+                hour_cross = -hour_cross;
+            end    
+            if (hour_cross <= 900 && hour_dot >= 0 && hour_dot <= hour_length) begin
+                hour_hand_pixel = 1'b1;
             end
             // hardcoded line test///////////////////////////////////////////////////////////////////////////////////////////
             // hardcoded line test///////////////////////////////////////////////////////////////////////////////////////////
@@ -341,11 +354,16 @@ module video_tim_pat_gen(
             end
             */
             // hardcoded line test///////////////////////////////////////////////////////////////////////////////////////////
-            if (hour_marker_pixel || hour_hand_pixel || min_hand_pixel) begin
+            if ( min_hand_pixel) begin
+                red = 8'hff;
+                green = 8'h0;
+                blue = 8'h0;
+            end  else if (hour_marker_pixel || hour_hand_pixel) begin
                 red = 8'hff;
                 green = 8'hff;
                 blue = 8'hff;
-            end      
+            end  
+                
         end
         vid_Data [23:16] = red;     // Channel 2
         vid_Data [15:8] = blue;     // Channel 0
